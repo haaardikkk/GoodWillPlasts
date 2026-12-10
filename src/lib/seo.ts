@@ -1,52 +1,54 @@
-type SEOParams = {
-  title: string;
-  description: string;
-  canonicalUrl: string;
-  ogImage?: string;
-  robots?: string;
-};
+import { absolute } from "@/lib/site";
+import { jsonLdString, type PageMeta } from "@/lib/page-meta";
 
-const DEFAULT_OG_IMAGE = "https://www.goodwillplast.in/og-image.jpg";
+const DEFAULT_ROBOTS = "index, follow, max-image-preview:large, max-snippet:-1";
+const DEFAULT_IMAGE = "/og-image.jpg";
 
-// Per-route overrides for the defaults in index.html.
-export function applySEO({
-  title,
-  description,
-  canonicalUrl,
-  ogImage = DEFAULT_OG_IMAGE,
-  robots = "index, follow, max-image-preview:large",
-}: SEOParams) {
-  if (typeof document === "undefined") return;
+/** Updates the document head on client-side navigation. First load is handled by the prerendered HTML. */
+export function applySEO(meta: PageMeta) {
+  document.title = meta.title;
 
-  document.title = title;
-
-  const ensure = (selector: string, create: () => HTMLElement, attr: string, value: string) => {
-    let el = document.head.querySelector(selector) as HTMLElement | null;
+  const setMeta = (key: "name" | "property", id: string, content: string) => {
+    let el = document.head.querySelector(`meta[${key}="${id}"]`);
     if (!el) {
-      el = create();
+      el = document.createElement("meta");
+      el.setAttribute(key, id);
       document.head.appendChild(el);
     }
-    el.setAttribute(attr, value);
+    el.setAttribute("content", content);
   };
-  const meta = (key: "name" | "property", id: string, content: string) =>
-    ensure(`meta[${key}='${id}']`, () => {
-      const m = document.createElement("meta");
-      m.setAttribute(key, id);
-      return m;
-    }, "content", content);
+  const url = absolute(meta.path);
+  const image = absolute(meta.image ?? DEFAULT_IMAGE);
+  setMeta("name", "description", meta.description);
+  setMeta("name", "robots", meta.robots ?? DEFAULT_ROBOTS);
+  setMeta("property", "og:title", meta.title);
+  setMeta("property", "og:description", meta.description);
+  setMeta("property", "og:url", url);
+  setMeta("property", "og:image", image);
+  setMeta("property", "og:image:alt", meta.imageAlt ?? "GoodWill Plast HDPE drums and cans");
+  setMeta("name", "twitter:title", meta.title);
+  setMeta("name", "twitter:description", meta.description);
+  setMeta("name", "twitter:image", image);
 
-  meta("name", "description", description);
-  meta("name", "robots", robots);
-  meta("property", "og:title", title);
-  meta("property", "og:description", description);
-  meta("property", "og:url", canonicalUrl);
-  meta("property", "og:image", ogImage);
-  meta("name", "twitter:title", title);
-  meta("name", "twitter:description", description);
-  meta("name", "twitter:image", ogImage);
-  ensure("link[rel='canonical']", () => {
-    const l = document.createElement("link");
-    l.setAttribute("rel", "canonical");
-    return l;
-  }, "href", canonicalUrl);
+  let canonical = document.head.querySelector('link[rel="canonical"]');
+  if (meta.robots?.startsWith("noindex")) {
+    canonical?.remove();
+  } else {
+    if (!canonical) {
+      canonical = document.createElement("link");
+      canonical.setAttribute("rel", "canonical");
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute("href", url);
+  }
+
+  document.getElementById("route-jsonld")?.remove();
+  const json = jsonLdString(meta);
+  if (json) {
+    const script = document.createElement("script");
+    script.type = "application/ld+json";
+    script.id = "route-jsonld";
+    script.textContent = json;
+    document.head.appendChild(script);
+  }
 }

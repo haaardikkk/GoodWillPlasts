@@ -5,23 +5,24 @@
 - Every public page has its own title, description, canonical URL, Open Graph/Twitter tags and JSON-LD.
   The values live in `src/lib/page-meta.ts` and are used both by the React pages and by
   `scripts/prerender.mjs`, which runs after `vite build` (`npm run build`).
-- The prerender step writes a static HTML file per route (`dist/products/rocket-drum.html`, ...), plus
-  `404.html`, `sitemap.xml` (with product images) and `robots.txt`. Crawlers that don't run JavaScript
-  still get the correct metadata and a plain-HTML version of the content.
+- `npm run build` builds the site, then renders every page to its own HTML file
+  (`dist/products/rocket-drum/index.html`, ...) with the full text, links and images, plus `404.html` and
+  `sitemap.xml` (with product images). Crawlers and AI assistants that don't run JavaScript see everything.
+- To add or change a product, edit `src/data/products.ts`. Its page, title, schema and sitemap entry follow.
+  A new product also needs a 1200x630 share image at `public/og/<slug>.jpg`; the build stops without it.
 - Site-wide structured data (Organization + LocalBusiness, WebSite) is in `index.html`. Pages add
-  BreadcrumbList, CollectionPage/ItemList and Product nodes.
+  BreadcrumbList, CollectionPage/ItemList, FAQPage, ContactPage and Product nodes.
 - Product nodes intentionally have no price, offer or rating, because prices are quoted per order and
   there are no published reviews. They're valid schema.org, but Google won't show product rich
   results (price/stars) for them unless real offer data is added.
-- URLs have no trailing slash (`vercel.json` → `trailingSlash: false`, `cleanUrls: true`). Unknown URLs
-  return a real 404 status with the branded 404 page.
+- URLs have no trailing slash (`trailingSlash: false` in `vercel.json`). Unknown URLs return a real 404 status
+  with the branded 404 page.
 
 ## Production domain
 
-Set `VITE_SITE_URL` in the Vercel project's environment variables if the live domain is not
-`https://www.goodwillplast.in` (e.g. `https://www.www.goodwillplast.in` or a `.in` domain). It controls canonical
-URLs, OG URLs, JSON-LD, the sitemap and robots.txt. Redeploy after changing it. Point any other domains
-at the primary one with a 301 redirect in Vercel → Domains.
+`https://www.goodwillplast.in`. To change it, update `SITE_URL` in `src/lib/site.ts`, the URLs in `index.html`
+and the sitemap line in `public/robots.txt`. Point any other domains at the primary one with a 301 redirect in
+Vercel → Domains.
 
 ## Google Search Console
 
